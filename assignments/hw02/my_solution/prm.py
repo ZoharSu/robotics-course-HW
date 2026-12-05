@@ -8,8 +8,6 @@ class Roadmap:
     points: np.ndarray # n by 2 matrix
     adjacency: list
     neighbors: int
-    attempts: int = 0
-    seconds: float = 0.0
 
     def nearest(self, q, count: int, excluded: int = None) -> np.ndarray:
         dist = np.sum((self.points - q) ** 2, axis=1)
@@ -39,16 +37,17 @@ class Roadmap:
         ]
 
 
-def make_prm(cspace: CSpace, samples=300, neighbors=10, seed=7, *, max_attempts=None) -> Roadmap:
-    limit = samples * 100 if max_attempts is None else max_attempts
-
-    begin = time.perf_counter()
+def make_prm(cspace: CSpace, samples=300, neighbors=10, seed=7) -> Roadmap:
+    limit = samples * 100
     rng = np.random.default_rng(seed)
-    points, idx, attempts = np.empty((samples, 2), dtype=np.float64), 0, 0
+    points, idx = np.empty((samples, 2), dtype=np.float64), 0
 
     while idx < samples and attempts < limit:
-        qx = rng.uniform(low=0.0, high=8.0)
-        qy = rng.uniform(low=0.0, high=6.0)
+        height_m = cspace.info.height * cspace.info.resolution
+        width_m = cspace.info.width * cspace.info.resolution
+
+        qx = rng.uniform(low=0.0, high=width_m)
+        qy = rng.uniform(low=0.0, high=height_m)
         q = np.array([qx, qy])
         attempts += 1
         if cspace.point_free(q):
@@ -58,7 +57,7 @@ def make_prm(cspace: CSpace, samples=300, neighbors=10, seed=7, *, max_attempts=
     if idx < samples:
         raise RuntimeError(f'Sampling limit reached: accepted {idx} of {samples}.')
 
-    graph = Roadmap(points, [[] for _ in points], neighbors, attempts, 0)
+    graph = Roadmap(points, [[] for _ in points], neighbors)
 
     examined = set()
     for i, q in enumerate(points):
@@ -68,5 +67,4 @@ def make_prm(cspace: CSpace, samples=300, neighbors=10, seed=7, *, max_attempts=
                 examined.add(pair)
                 graph.connect(cspace, i, j)
 
-    graph.seconds = time.perf_counter() - begin
     return graph
