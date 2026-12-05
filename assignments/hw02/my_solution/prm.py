@@ -42,6 +42,7 @@ def make_prm(cspace: CSpace, samples=300, neighbors=10, seed=7) -> Roadmap:
     rng = np.random.default_rng(seed)
     points, idx = np.empty((samples, 2), dtype=np.float64), 0
 
+    attempts = 0
     while idx < samples and attempts < limit:
         height_m = cspace.info.height * cspace.info.resolution
         width_m = cspace.info.width * cspace.info.resolution
