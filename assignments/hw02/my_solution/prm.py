@@ -30,6 +30,15 @@ class Roadmap:
             self.adjacency[a].append((b, weight))
             self.adjacency[b].append((a, weight))
 
+    def get_edges(self) -> list[tuple[int, int]]:
+        return [
+            (i, j)
+            for i, nbrs in enumerate(self.adjacency)
+            for j, _ in nbrs
+            if i < j
+        ]
+
+
 def make_prm(cspace: CSpace, samples=300, neighbors=10, seed=7, *, max_attempts=None) -> Roadmap:
     limit = samples * 100 if max_attempts is None else max_attempts
 

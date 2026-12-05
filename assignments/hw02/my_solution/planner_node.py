@@ -15,22 +15,11 @@ from geometry_msgs.msg import PoseStamped, Point
 from std_msgs.msg import String, ColorRGBA
 from visualization_msgs.msg import Marker, MarkerArray
 
-# ודא שה-import הזה תואם למה שכתוב ב-move_demo.py
 from hw02_sim.robot_client import RobotClient
 
 from cspace import CSpace
 from prm import Roadmap, make_prm
 from astar import plan_path_astar
-
-
-def extract_edges(roadmap: Roadmap) -> list[tuple[int, int]]:
-    """מחלץ רשימת קשתות ייחודיות (i < j) מתוך adjacency list."""
-    return [
-        (i, j)
-        for i, nbrs in enumerate(roadmap.adjacency)
-        for j, _ in nbrs
-        if i < j
-    ]
 
 
 class PlannerNode(Node):
@@ -40,7 +29,7 @@ class PlannerNode(Node):
             parameter_overrides=[Parameter("use_sim_time", Parameter.Type.BOOL, True)],
         )
 
-        # פרמטרים שניתן לשנות מהטרמינל בהרצה (למשל --ros-args -p seed:=1)
+        # CLI params
         self.declare_parameter("seed", 7)
         self.declare_parameter("num_samples", 300)
         self.declare_parameter("k_neighbors", 10)
@@ -53,27 +42,24 @@ class PlannerNode(Node):
         self.max_retries = int(self.get_parameter("max_retries").value)
         self.figure_path = str(self.get_parameter("figure_path").value)
 
-        # Reliable + Transient Local QoS (חובה לפי דרישות HW2)
-        latched_qos = QoSProfile(
+        qos = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
             durability=DurabilityPolicy.TRANSIENT_LOCAL,
         )
 
-        # קלטים מהסימולציה
         self.map_msg: OccupancyGrid | None = None
         self.start_pose: PoseStamped | None = None
         self.goal_pose: PoseStamped | None = None
 
-        self.create_subscription(OccupancyGrid, "/map", self._on_map, latched_qos)
-        self.create_subscription(PoseStamped, "/hw02/start", self._on_start, latched_qos)
-        self.create_subscription(PoseStamped, "/hw02/goal", self._on_goal, latched_qos)
+        self.create_subscription(OccupancyGrid, "/map", self._on_map, qos)
+        self.create_subscription(PoseStamped, "/hw02/start", self._on_start, qos)
+        self.create_subscription(PoseStamped, "/hw02/goal", self._on_goal, qos)
 
-        # פלטים ל-RViz ול-observer
-        self.cspace_pub = self.create_publisher(OccupancyGrid, "/hw02/cspace", latched_qos)
-        self.roadmap_pub = self.create_publisher(MarkerArray, "/hw02/roadmap", latched_qos)
-        self.path_pub = self.create_publisher(Path, "/hw02/planned_path", latched_qos)
-        self.status_pub = self.create_publisher(String, "/hw02/planner_status", latched_qos)
+        self.cspace_pub = self.create_publisher(OccupancyGrid, "/hw02/cspace", qos)
+        self.roadmap_pub = self.create_publisher(MarkerArray, "/hw02/roadmap", qos)
+        self.path_pub = self.create_publisher(Path, "/hw02/planned_path", qos)
+        self.status_pub = self.create_publisher(String, "/hw02/planner_status", qos)
 
         self.robot_client = RobotClient(self)
 
@@ -105,7 +91,6 @@ class PlannerNode(Node):
         markers = MarkerArray()
         now = self.get_clock().now().to_msg()
 
-        # צמתי ה-PRM
         nodes_marker = Marker()
         nodes_marker.header.frame_id = "map"
         nodes_marker.header.stamp = now
@@ -120,7 +105,6 @@ class PlannerNode(Node):
             nodes_marker.points.append(Point(x=float(x), y=float(y), z=0.02))
         markers.markers.append(nodes_marker)
 
-        # קשתות ה-PRM
         edges_marker = Marker()
         edges_marker.header.frame_id = "map"
         edges_marker.header.stamp = now
@@ -152,8 +136,6 @@ class PlannerNode(Node):
             ps.pose.orientation.w = 1.0
             msg.poses.append(ps)
         self.path_pub.publish(msg)
-
-    # --- Visualization for report.md ---
 
     def save_figure(
         self,
@@ -215,10 +197,7 @@ class PlannerNode(Node):
             if elapsed >= duration_sec:
                 break
 
-    # --- Main Lifecycle ---
-
     def run(self) -> int:
-        # 1. המתנה לכל שלושת הקלטים
         self.get_logger().info("Waiting for /map, /hw02/start, /hw02/goal...")
         while rclpy.ok() and (
             self.map_msg is None or self.start_pose is None or self.goal_pose is None
@@ -228,7 +207,6 @@ class PlannerNode(Node):
         if not rclpy.ok():
             return 1
 
-        # 2. בניית C-Space ופרסום ל-RViz
         self.publish_status("planning")
         cspace = CSpace(self.map_msg)
         self.publish_cspace(cspace)
@@ -236,7 +214,6 @@ class PlannerNode(Node):
         start = (self.start_pose.pose.position.x, self.start_pose.pose.position.y)
         goal = (self.goal_pose.pose.position.x, self.goal_pose.pose.position.y)
 
-        # 3. הרצת PRM + A* עם תקציב ניסיונות סופי
         t0 = time.perf_counter()
         roadmap = None
         edges: list[tuple[int, int]] = []
@@ -255,7 +232,7 @@ class PlannerNode(Node):
                 neighbors=self.k_neighbors,
                 seed=seed_this_try,
             )
-            edges = extract_edges(roadmap)
+            edges = roadmap.get_edges()
             path, path_len = plan_path_astar(cspace, roadmap, start, goal)
             if path is not None:
                 break
@@ -269,8 +246,7 @@ class PlannerNode(Node):
         self.publish_roadmap(roadmap, edges)
         self.save_figure(cspace, roadmap, edges, start, goal, path, path_len)
 
-        # 4. טיפול במצב שאין מסלול (חדר blocked)
-        if path is None:
+        if path is None: # No path after all the attempts
             self.get_logger().info(
                 f"No path found after {self.max_retries} attempts ({plan_time:.3f} s). Robot stays still."
             )
@@ -278,7 +254,6 @@ class PlannerNode(Node):
             self.wait_sim_seconds(3.5)
             return 0
 
-        # 5. ביצוע המסלול נקודה אחרי נקודה
         self.get_logger().info(
             f"Path found! seed={self.seed} retries={retries_used} time={plan_time:.3f}s "
             f"nodes={len(roadmap.points)} edges={len(edges)} waypoints={len(path)} length={path_len:.3f}m"
