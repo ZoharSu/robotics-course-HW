@@ -61,12 +61,18 @@ After planning, the node publishes the roadmap (`MarkerArray` of points and line
 # Running the code
 From the repository root (`robotics-course-HW`), open two terminals.
 
-**Terminal 1 — Launch the simulation (`wide`, `mixed`, or `blocked`):**
+**Terminal 1 - Launch the simulation (`wide`, `mixed`, or `blocked`):**
 ```bash
 source /opt/ros/jazzy/setup.bash
 source assignments/hw02/environment/install/setup.bash
 ros2 launch hw02_sim simulation.launch.py layout:=wide rviz:=true
+```
 
-
+**Terminal 2 - Run the code from assignments/hw02/my_solution**
+```bash
+source /opt/ros/jazzy/setup.bash
+source assignments/hw02/environment/install/setup.bash
+python3 planner_node.py
+```
 
 
