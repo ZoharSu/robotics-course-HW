@@ -26,3 +26,9 @@ def world_to_grid(x: float, y: float) -> Tuple[int, int]:
 
 def grid_to_world(x: int, y: int) -> Tuple[float, float]:
     return ((x + 0.5) * RESOLUTION, (y + 0.5) * RESOLUTION)
+
+def world_to_grid_np(pts) -> Tuple[np.ndarray, np.ndarray]:
+    pts = np.asarray(pts)
+    idx = np.floor(pts / RESOLUTION).astype(np.intp)
+    return idx[..., 0], idx[..., 1]
+
