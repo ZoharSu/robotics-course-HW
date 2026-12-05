@@ -8,8 +8,8 @@ class Roadmap:
     points: np.ndarray # n by 2 matrix
     adjacency: list
     neighbors: int
-    attempts: int
-    seconds: float
+    attempts: int = 0
+    seconds: float = 0.0
 
     @property
     def edge_count(self):
@@ -19,6 +19,10 @@ class Roadmap:
         dist = np.sum((self.points - q) ** 2, axis=1)
         if excluded is not None:
             dist[excluded] = np.inf
+
+            count = min(count, len(self.points) - 1) # 1 excluded point
+        else:
+            count = min(count, len(self.points))
 
         return np.argpartition(dist, count)[:count]
 
@@ -37,7 +41,7 @@ def edge_free(cspace, a, b) -> bool:
     if steps <= 1:
         return True
 
-    t = np.linspace(0.0, 1.0, steps + 1)[:, None] # reshape t into (2, len(t))
+    t = np.linspace(0.0, 1.0, steps + 1)[:, None] # reshape t into (len(t), 1)
     pts = a + t * (b - a)
 
     x, y = world_to_grid_np(pts)
@@ -45,8 +49,6 @@ def edge_free(cspace, a, b) -> bool:
 
 def configuration_free(cspace, q) -> bool:
     return cspace[world_to_grid_np(q)] == 0
-
-
 
 def make_prm(cspace, samples=300, neighbors=10, seed=7, *, max_attempts=None) -> Roadmap:
     limit = samples * 100 if max_attempts is None else max_attempts
@@ -65,7 +67,7 @@ def make_prm(cspace, samples=300, neighbors=10, seed=7, *, max_attempts=None) ->
             idx += 1
             
     if idx < samples:
-        raise RuntimeError(f'Sampling limit reached: accepted {len(points)} of {samples}.')
+        raise RuntimeError(f'Sampling limit reached: accepted {idx} of {samples}.')
 
     graph = Roadmap(points, [[] for _ in points], neighbors, attempts, 0)
 
