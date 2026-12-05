@@ -41,7 +41,7 @@ class CSpace:
         return idx[..., 0], idx[..., 1]
 
     def point_free(self, q) -> bool:
-        return self.grid[world_to_grid_np(q)] == 0
+        return self.grid[self.world_to_grid_np(q)] == 0
 
     def path_free(self, a, b) -> bool:
         dist = np.linalg.norm(b - a)

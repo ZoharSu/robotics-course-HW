@@ -30,7 +30,7 @@ class Roadmap:
             self.adjacency[a].append((b, weight))
             self.adjacency[b].append((a, weight))
 
-def make_prm(cspace: Cspace, samples=300, neighbors=10, seed=7, *, max_attempts=None) -> Roadmap:
+def make_prm(cspace: CSpace, samples=300, neighbors=10, seed=7, *, max_attempts=None) -> Roadmap:
     limit = samples * 100 if max_attempts is None else max_attempts
 
     begin = time.perf_counter()
