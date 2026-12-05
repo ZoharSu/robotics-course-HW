@@ -40,6 +40,23 @@ class CSpace:
         idx = np.floor(pts / self.info.resolution).astype(np.intp)
         return idx[..., 0], idx[..., 1]
 
+    def point_free(self, q) -> bool:
+        return self.grid[world_to_grid_np(q)] == 0
+
+    def path_free(self, a, b) -> bool:
+        dist = np.linalg.norm(b - a)
+        steps = int(np.ceil(dist / (self.info.resolution / 2)))
+
+        if steps <= 1:
+            return True
+
+        t = np.linspace(0.0, 1.0, steps + 1)[:, None] # reshape t into (len(t), 1)
+        pts = a + t * (b - a)
+
+        x, y = self.world_to_grid_np(pts)
+        return not np.any(self.grid[x, y])
+
+
     def to_occupancy_grid(self, header: Header) -> OccupancyGrid:
         msg = OccupancyGrid()
         msg.header = header

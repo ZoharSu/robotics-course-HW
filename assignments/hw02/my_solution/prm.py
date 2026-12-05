@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from cspace import world_to_grid_np, RESOLUTION
+from cspace import CSpace
 import numpy as np
 import time
 
@@ -10,10 +10,6 @@ class Roadmap:
     neighbors: int
     attempts: int = 0
     seconds: float = 0.0
-
-    @property
-    def edge_count(self):
-        return sum(map(len, self.adjacency)) // 2
 
     def nearest(self, q, count: int, excluded: int = None) -> np.ndarray:
         dist = np.sum((self.points - q) ** 2, axis=1)
@@ -26,31 +22,15 @@ class Roadmap:
 
         return np.argpartition(dist, count)[:count]
 
-    def connect(self, cspace, a, b):
+    def connect(self, cspace: CSpace, a, b):
         if a == b or any(i == b for i, _ in self.adjacency[a]):
             return
-        if edge_free(cspace, self.points[a], self.points[b]):
+        if cspace.path_free(self.points[a], self.points[b]):
             weight = np.linalg.norm(self.points[a] - self.points[b])
             self.adjacency[a].append((b, weight))
             self.adjacency[b].append((a, weight))
 
-def edge_free(cspace, a, b) -> bool:
-    dist = np.linalg.norm(b - a)
-    steps = int(np.ceil(dist / (RESOLUTION / 2)))
-
-    if steps <= 1:
-        return True
-
-    t = np.linspace(0.0, 1.0, steps + 1)[:, None] # reshape t into (len(t), 1)
-    pts = a + t * (b - a)
-
-    x, y = world_to_grid_np(pts)
-    return not np.any(cspace[x, y])
-
-def configuration_free(cspace, q) -> bool:
-    return cspace[world_to_grid_np(q)] == 0
-
-def make_prm(cspace, samples=300, neighbors=10, seed=7, *, max_attempts=None) -> Roadmap:
+def make_prm(cspace: Cspace, samples=300, neighbors=10, seed=7, *, max_attempts=None) -> Roadmap:
     limit = samples * 100 if max_attempts is None else max_attempts
 
     begin = time.perf_counter()
@@ -62,7 +42,7 @@ def make_prm(cspace, samples=300, neighbors=10, seed=7, *, max_attempts=None) ->
         qy = rng.uniform(low=0.0, high=6.0)
         q = np.array([qx, qy])
         attempts += 1
-        if configuration_free(cspace, q):
+        if cspace.point_free(q):
             points[idx] = q
             idx += 1
             
