@@ -39,9 +39,34 @@ because we moved them to the planner.
 
 
 ## A*
+The `plan_path_astar` function connects the `start` and `goal` poses to the PRM and finds the shortest path on the resulting graph.
+
+First, we validate that both `start` and `goal` are collision-free using `cspace.point_free`. If either is occupied, we return `(None, 0.0)` immediately.
+
+Next, we make a shallow copy of the roadmap's adjacency list so we don't mutate the original PRM, and append `start` and `goal` as temporary nodes. Both are connected to their `k` nearest roadmap nodes whose connecting segment passes `cspace.path_free`. We also check for a direct collision-free edge between `start` and `goal`.
+
+For the search itself, we use Python's `heapq` as a min-heap ordered by $f(n) = g(n) + h(n)$, where $g(n)$ is the accumulated Euclidean edge cost and $h(n)$ is the straight-line Euclidean distance to `goal`. Because the Euclidean heuristic is admissible, A* is guaranteed to return the shortest path on the roadmap. Since `heapq` has no `decrease_key` operation, we keep a `closed` set to skip stale entries when a node is popped more than once. Once `goal` is popped, we reconstruct the waypoint list via `came_from` and return `(path, total_length)`.
 
 ## The planner
+`PlannerNode` (in `planner_node.py`) ties the pipeline together and handles all ROS 2 communication with `use_sim_time=True`.
 
+All subscriptions (`/map`, `/hw02/start`, `/hw02/goal`) and publishers (`/hw02/cspace`, `/hw02/roadmap`, `/hw02/planned_path`, `/hw02/planner_status`) use `RELIABLE` + `TRANSIENT_LOCAL` QoS. This is essential so late-joining nodes (including our planner and RViz) still receive latched messages that were published once at startup.
+
+Once all three inputs arrive, the node publishes `planning`, builds the `CSpace`, and publishes `/hw02/cspace`. It then runs PRM + A* inside a finite retry loop (`max_retries = 3`), increasing the sample count by `+150` and shifting the seed on each retry. This gives narrow passages (like `mixed`) a better chance to connect while guaranteeing termination on unsolvable maps (like `blocked`).
+
+After planning, the node publishes the roadmap (`MarkerArray` of points and line segments) and saves a matplotlib figure of the C-Space, roadmap, and path:
+- **No path found:** Publishes `no_path_found`, keeps the robot stationary, spins for 3.5 simulated seconds so listeners receive the status, and exits cleanly.
+- **Path found:** Publishes `/hw02/planned_path`, transitions status through `path_found` -> `executing`, and sends each waypoint in `path[1:]` sequentially via `RobotClient.go_to()`, waiting for each future to finish before sending the next. On completion, it publishes `completed` and waits 2.5 simulated seconds before shutting down. `KeyboardInterrupt` cancels any active motion cleanly.
 
 # Running the code
+From the repository root (`robotics-course-HW`), open two terminals.
+
+**Terminal 1 — Launch the simulation (`wide`, `mixed`, or `blocked`):**
+```bash
+source /opt/ros/jazzy/setup.bash
+source assignments/hw02/environment/install/setup.bash
+ros2 launch hw02_sim simulation.launch.py layout:=wide rviz:=true
+
+
+
 
