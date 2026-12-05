@@ -63,7 +63,7 @@ class PlannerNode(Node):
 
         self.robot_client = RobotClient(self)
 
-    # --- Callbacks ---
+    # Callbacks
 
     def _on_map(self, msg: OccupancyGrid) -> None:
         self.map_msg = msg
@@ -74,7 +74,7 @@ class PlannerNode(Node):
     def _on_goal(self, msg: PoseStamped) -> None:
         self.goal_pose = msg
 
-    # --- Publishers ---
+    # Publishers
 
     def publish_status(self, status: str) -> None:
         msg = String()
@@ -186,8 +186,6 @@ class PlannerNode(Node):
         plt.savefig(self.figure_path, dpi=150)
         plt.close(fig)
         self.get_logger().info(f"Saved figure to {self.figure_path}")
-
-    # --- Helpers ---
 
     def wait_sim_seconds(self, duration_sec: float) -> None:
         start_time = self.get_clock().now()
