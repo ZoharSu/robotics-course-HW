@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from cspace import world_to_grid
+from cspace import world_to_grid_np, RESOLUTION
 import numpy as np
 import time
 
@@ -9,7 +9,7 @@ class Roadmap:
     adjacency: list
     neighbors: int
     attempts: int
-    seconds: int
+    seconds: float
 
     @property
     def edge_count(self):
@@ -31,17 +31,20 @@ class Roadmap:
             self.adjacency[b].append((a, weight))
 
 def edge_free(cspace, a, b) -> bool:
-    # TODO: use actual resolution
-    step = 0.01
-    c = 0
-    while c < 1:
-        if not configuration_free(cspace, c * a + (1 - c) * b):
-            return False
-        c += step
-    return True
+    dist = np.linalg.norm(b - a)
+    steps = int(np.ceil(dist / (RESOLUTION / 2)))
+
+    if steps <= 1:
+        return True
+
+    t = np.linspace(0.0, 1.0, steps + 1)[:, None] # reshape t into (2, len(t))
+    pts = a + t * (b - a)
+
+    x, y = world_to_grid_np(pts)
+    return not np.any(cspace[x, y])
 
 def configuration_free(cspace, q) -> bool:
-    return cspace[world_to_grid(q)] == 0
+    return cspace[world_to_grid_np(q)] == 0
 
 
 
