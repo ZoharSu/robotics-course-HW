@@ -25,7 +25,7 @@ class CSpace:
         x, y = np.ogrid[-radius:radius + 1, -radius:radius + 1]
 
         struct = (x ** 2) + (y ** 2) <= radius ** 2
-        occupied = binary_dilation(cspace_mask, structure=struct)
+        occupied = binary_dilation(cspace, structure=struct)
 
         self.grid = np.where(occupied, 100, 0).astype(np.int8)
 
